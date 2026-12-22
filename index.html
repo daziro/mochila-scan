@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mochila Scan</title>
+<meta name="claude:search" content="Escáner de documentos para la escuela. Toma o sube fotos de apuntes, recorta la hoja, mejora la imagen, junta varias páginas en un PDF y extrae el texto.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6fc;--card:#fff;--ink:#17214f;--line:#d5ddf0;--btn:#2b3fbf;--on:#fff;--mark:#ffe45c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101533;--card:#1a2148;--ink:#eef1ff;--line:#323b6e;--btn:#8d9cff;--on:#0d1236;--mark:#665a12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101533;--card:#1a2148;--ink:#eef1ff;--line:#323b6e;--btn:#8d9cff;--on:#0d1236;--mark:#665a12;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg) linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 32px;color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font-size:2rem;margin:0 0 12px;background:linear-gradient(transparent 60%,var(--mark) 60%);display:inline-block}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button,.btn{font:inherit;font-weight:700;padding:10px 14px;border:2px solid var(--btn);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.main{background:var(--btn);color:var(--on)}
+:focus-visible,label:focus-within{outline:3px solid #e8a800;outline-offset:2px}
+.file{position:relative}.file input{position:absolute;opacity:0;width:1px;height:1px}
+canvas{max-width:100%;display:block;margin:auto;border:1px solid var(--line)}
+#crop{touch-action:none}
+#pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+figure{margin:0;background:var(--card);padding:6px;border:1px solid var(--line)}
+figure img{width:100%;height:150px;object-fit:contain}
+figure button{padding:2px 8px;margin:2px}
+input[type=text],textarea{font:inherit;width:100%;padding:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+body{background:var(--bg)}
+main{padding:0 16px 130px}
+header{margin:0 -16px 16px;padding:24px 20px;border-radius:0 0 28px 28px;background:linear-gradient(135deg,#2b3fbf,#6b3fc4);color:#fff}
+header h1{background:none;margin:0;font-size:1.9rem}header p{margin:0;opacity:.85}
+button,.btn{border:1px solid var(--line);border-radius:14px}
+.main{border-color:var(--btn)}
+#empty{background:var(--card);border:2px dashed var(--line);border-radius:20px;padding:40px 24px;text-align:center}
+figure{border-radius:16px;box-shadow:0 6px 16px #17214f1f}
+#export{background:var(--card);border-radius:20px;padding:4px 16px;margin-top:20px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:center;gap:28px;background:var(--card);border-top:1px solid var(--line);padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px))}
+nav .btn{border:0;text-align:center;min-width:90px}
+nav .main{background:#ffd93d;color:#17214f;border-radius:40px;padding:18px 24px;margin-top:-36px;box-shadow:0 6px 18px #0004}
+#crop{border-radius:12px;background:#000}
+#filter{display:none}
+.chips button[aria-pressed=true]{background:var(--btn);color:var(--on)}
+</style></head><body><main>
+<header><h1>Mochila Scan</h1><p>Tus apuntes en PDF</p></header>
+<section id="home">
+  <nav aria-label="Agregar páginas">
+    <label class="btn file">🖼️ Galería<input type="file" accept="image/*" multiple class="pick"></label>
+    <label class="btn main file">📷 Escanear<input type="file" accept="image/*" capture="environment" class="pick"></label>
+  </nav>
+  <p id="empty">Todavía no hay páginas. Toma una foto de tu hoja sobre un fondo oscuro y con buena luz.</p>
+  <div id="pages"></div>
+  <div id="export" hidden>
+    <p><input type="text" id="name" value="Mis apuntes" aria-label="Nombre del documento"></p>
+    <div class="row"><button class="main" id="pdf">Guardar PDF</button><button id="jpg">Guardar JPG</button><button id="ocr" hidden>Extraer texto</button></div>
+    <textarea id="text" rows="10" aria-label="Texto extraído" hidden></textarea>
+  </div>
+</section>
+<section id="edit" hidden>
+  <p>Arrastra los 4 puntos hasta las esquinas de la hoja.</p>
+  <canvas id="crop"></canvas>
+  <div class="row"><button id="rot">Girar</button><button id="all">Imagen completa</button>
+    <select id="filter" class="btn" aria-label="Filtro"><option value="auto">Mejorado</option><option value="bn">Blanco y negro</option><option value="gris">Grises</option><option value="orig">Original</option></select></div>
+  <div class="row chips" role="group" aria-label="Filtro"></div>
+  <div class="row"><button class="main" id="ok">Agregar página</button><button id="cancel">Descartar</button></div>
+</section>
+<p id="msg" role="status"></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
+const mk=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+let queue=[],pages=[],src,pts,drag=-1;
+document.querySelectorAll('.pick').forEach(i=>i.onchange=()=>{queue.push(...i.files);i.value='';if($('edit').hidden)next()});
+function next(){
+  const f=queue.shift(); $('edit').hidden=!f; $('home').hidden=!!f;
+  if(!f){render();return}
+  const im=new Image(), u=URL.createObjectURL(f);
+  im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height));src=mk(im.width*k|0,im.height*k|0);src.getContext('2d').drawImage(im,0,0,src.width,src.height);URL.revokeObjectURL(u);say('');detect();draw()};
+  im.onerror=()=>{say('No se pudo abrir esa imagen. Prueba con JPG o PNG.');next()};
+  im.src=u;
+}
+const full=()=>[[0,0],[src.width,0],[src.width,src.height],[0,src.height]];
+function detect(){
+  const w=200,h=Math.max(1,Math.round(200*src.height/src.width)),c=mk(w,h),x=c.getContext('2d');
+  x.drawImage(src,0,0,w,h);const d=x.getImageData(0,0,w,h).data,g=[],hist=Array(256).fill(0);
+  for(let i=0;i<d.length;i+=4){const v=(d[i]*3+d[i+1]*6+d[i+2])/10|0;g.push(v);hist[v]++}
+  let sum=g.reduce((a,b)=>a+b,0),n=0,s=0,best=0,th=128;
+  for(let t=0;t<256;t++){n+=hist[t];s+=t*hist[t];const m=g.length-n;if(!n||!m)continue;const v=n*m*(s/n-(sum-s)/m)**2;if(v>best){best=v;th=t}}
+  const e=[1e9,-1e9,-1e9,1e9],p=[];let count=0;
+  g.forEach((v,i)=>{if(v<=th)return;count++;const a=i%w,b=i/w|0;
+    [a+b,a-b,a+b,a-b].forEach((q,j)=>{if(j==0||j==3?q<e[j]:q>e[j]){e[j]=q;p[j]=[a*src.width/w,b*src.height/h]}})});
+  // orden: arriba-izq, arriba-der, abajo-der, abajo-izq
+  pts=count>g.length*.2?[p[0],p[1],p[2],p[3]]:full();
+}
+function draw(){
+  const c=$('crop');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);
+  const r=src.width/60;x.strokeStyle='#ffb800';x.fillStyle='#ffe45c';x.lineWidth=r/3;
+  x.beginPath();pts.forEach((p,i)=>x[i?'lineTo':'moveTo'](...p));x.closePath();x.stroke();
+  pts.forEach(p=>{x.beginPath();x.arc(...p,r,0,7);x.fill();x.stroke()});
+}
+const pos=e=>{const c=$('crop'),b=c.getBoundingClientRect();return[Math.max(0,Math.min(c.width,(e.clientX-b.left)*c.width/b.width)),Math.max(0,Math.min(c.height,(e.clientY-b.top)*c.height/b.height))]};
+$('crop').onpointerdown=e=>{const p=pos(e),d=pts.map(q=>Math.hypot(q[0]-p[0],q[1]-p[1]));drag=d.indexOf(Math.min(...d));$('crop').setPointerCapture(e.pointerId)};
+$('crop').onpointermove=e=>{if(drag>=0){pts[drag]=pos(e);draw()}};
+$('crop').onpointerup=$('crop').onpointercancel=()=>drag=-1;
+$('all').onclick=()=>{pts=full();draw()};
+$('rot').onclick=()=>{const c=mk(src.height,src.width),x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(src,0,0);const h=src.height;pts=pts.map(p=>[h-p[1],p[0]]);pts.unshift(pts.pop());src=c;draw()};
+function warp(){
+  const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),[a,b,c,e]=pts;
+  const W=Math.max(50,Math.min(1600,Math.round(Math.max(d(a,b),d(e,c))))),H=Math.max(50,Math.min(2200,Math.round(Math.max(d(a,e),d(b,c)))));
+  const M=[];[[0,0],[W,0],[W,H],[0,H]].forEach(([x,y],i)=>{const[u,v]=pts[i];M.push([x,y,1,0,0,0,-u*x,-u*y,u],[0,0,0,x,y,1,-v*x,-v*y,v])});
+  for(let i=0;i<8;i++){let m=i;for(let r=i+1;r<8;r++)if(Math.abs(M[r][i])>Math.abs(M[m][i]))m=r;[M[i],M[m]]=[M[m],M[i]];
+    for(let r=0;r<8;r++)if(r!=i){const f=M[r][i]/M[i][i];for(let k=i;k<9;k++)M[r][k]-=f*M[i][k]}}
+  const h=M.map((r,i)=>r[8]/r[i]),S=src.getContext('2d').getImageData(0,0,src.width,src.height).data,out=mk(W,H),ox=out.getContext('2d'),O=ox.createImageData(W,H);
+  for(let y=0,o=0;y<H;y++)for(let x=0;x<W;x++,o+=4){
+    const z=h[6]*x+h[7]*y+1,u=Math.max(0,Math.min(src.width-1,Math.round((h[0]*x+h[1]*y+h[2])/z))),v=Math.max(0,Math.min(src.height-1,Math.round((h[3]*x+h[4]*y+h[5])/z))),i=(v*src.width+u)*4;
+    O.data.set(S.subarray(i,i+4),o)}
+  filter(O.data,W,H,$('filter').value);ox.putImageData(O,0,0);return out;
+}
+function filter(d,W,H,f){
+  if(f=='orig')return;
+  const g=new Float64Array(W*H),I=new Float64Array((W+1)*(H+1)),r=Math.max(8,W/32|0);
+  for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){const i=y*W+x,p=i*4;g[i]=.3*d[p]+.6*d[p+1]+.1*d[p+2];s+=g[i];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+s}}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x,p=i*4,x0=Math.max(0,x-r),x1=Math.min(W,x+r),y0=Math.max(0,y-r),y1=Math.min(H,y+r),
+    m=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((x1-x0)*(y1-y0));
+    for(let k=0;k<3;k++)d[p+k]=f=='gris'?g[i]:f=='bn'?(g[i]<m*.87?0:255):(d[p+k]*235/Math.max(m,60)-128)*1.25+128;
+  }
+}
+$('ok').onclick=()=>{say('Procesando…');setTimeout(()=>{try{const c=warp();pages.push({url:c.toDataURL('image/jpeg',.85),w:c.width,h:c.height});say('');next()}catch{say('No se pudo recortar. Ajusta las esquinas o usa la imagen completa.')}},30)};
+$('cancel').onclick=next;
+function render(){
+  $('pages').replaceChildren(...pages.map((p,i)=>{const f=document.createElement('figure'),im=new Image();im.src=p.url;im.alt='Página '+(i+1);f.append(im);
+    const b=(t,l,fn)=>{const e=document.createElement('button');e.textContent=t;e.ariaLabel=l;e.onclick=()=>{fn();render()};f.append(e)};
+    b('↑','Mover antes',()=>{if(i)[pages[i-1],pages[i]]=[pages[i],pages[i-1]]});b('✕','Borrar página',()=>pages.splice(i,1));return f}));
+  $('empty').hidden=pages.length>0;$('export').hidden=!pages.length;
+}
+document.querySelector('.chips').append(...[...$('filter').options].map((o,i)=>{const b=document.createElement('button');b.textContent=o.text;b.setAttribute('aria-pressed',!i);b.onclick=()=>{$('filter').value=o.value;[...b.parentNode.children].forEach(c=>c.setAttribute('aria-pressed',c==b))};return b}));
+let dl,ai;
+const use=async n=>window.claude?.use?await claude.use(n):null;
+use('downloads').then(d=>dl=d);
+use('sample').then(async s=>{if(s&&(await s.limits()).images){ai=s;$('ocr').hidden=false}});
+const fname=()=>$('name').value.replace(/[\\/:*?"<>|]/g,'').trim()||'documento';
+async function save(filename,data){
+  if(!dl){say('Las descargas no están disponibles en esta vista.');return}
+  try{await dl.save({filename,data});say('Guardado: '+filename)}catch{say('No se guardó el archivo. Vuelve a intentarlo.')}
+}
+$('pdf').onclick=()=>{
+  if(!window.jspdf){say('No cargó el generador de PDF. Recarga la página.');return}
+  const doc=new jspdf.jsPDF({unit:'mm',format:'letter'});
+  pages.forEach((p,i)=>{if(i)doc.addPage();const k=Math.min(206/p.w,269/p.h),w=p.w*k,h=p.h*k;doc.addImage(p.url,'JPEG',(216-w)/2,(279-h)/2,w,h)});
+  save(fname()+'.pdf',doc.output('blob'));
+};
+const blob=u=>{const s=atob(u.split(',')[1]);return new Blob([Uint8Array.from(s,c=>c.charCodeAt(0))],{type:'image/jpeg'})};
+$('jpg').onclick=async()=>{for(let i=0;i<pages.length;i++)await save(fname()+'-'+(i+1)+'.jpg',blob(pages[i].url))};
+$('ocr').onclick=async()=>{
+  $('ocr').disabled=true;$('text').hidden=false;const all=[];
+  try{for(let i=0;i<pages.length;i++){say(`Leyendo página ${i+1} de ${pages.length}…`);
+    const r=await ai('Transcribe fielmente todo el texto de esta imagen. Responde solo con el texto.',{images:[blob(pages[i].url)]});all.push(r.text);$('text').value=all.join('\n\n')}
+    say('Texto listo. Revísalo contra tu hoja.')}
+  catch{say('No se pudo leer el texto. Inténtalo más tarde.')}
+  $('ocr').disabled=false;
+};
+</script></body></html>
