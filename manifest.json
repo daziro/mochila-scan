@@ -1,0 +1,14 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Mochila Scan",
+  "orientation": "portrait",
+  "scope": "/",
+  "short_name": "MochilaScan",
+  "start_url": "/",
+  "theme_color": "#ffffff",
+  "id": "/index.html",
+  "description": "Escáner de apuntes en PDF para estudiantes",
+  "lang": "es"
+}
